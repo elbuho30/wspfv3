@@ -9,6 +9,7 @@ use App\Models\Departamento;
 use App\Models\Ciudad;
 use Filament\Forms;
 use Filament\Forms\Get;
+use Filament\Forms\Set;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -57,14 +58,18 @@ class ClienteResource extends Resource
                     ->description('Datos personales del cliente')
                     ->schema([
                         Forms\Components\TextInput::make('nro_documento')
-                            ->label('Nro. Documento')
-                            ->numeric()
+                            ->label('Nro. Documento (NIT)')
                             ->required()
-                            ->maxLength(20),
+                            ->maxLength(20)
+                            ->helperText('Se guardará sin el dígito de verificación')
+                            ->rules([
+                                fn ($record) => function (string $attribute, $value, $fail) use ($record) {
+                                    if (Cliente::existeNit($value, $record?->id)) {
+                                        $fail('Ya existe un cliente con este NIT.');
+                                    }
+                                },
+                            ]),
                         Forms\Components\TextInput::make('nombres')
-                            ->required()
-                            ->maxLength(255),
-                        Forms\Components\TextInput::make('apellidos')
                             ->required()
                             ->maxLength(255),
             ])->columnSpan(2)
@@ -97,14 +102,26 @@ class ClienteResource extends Resource
                 Forms\Components\Select::make('departamento')
                     ->label('Departamento')
                     ->options(Departamento::query()->pluck('nombre', 'id'))
-                    ->live(),
+                    ->live()
+                    ->afterStateHydrated(function (Set $set, Get $get, $record) {
+                        // Cuando se edita un registro existente, cargar el departamento basado en la ciudad
+                        if ($record && $record->ciudad_id) {
+                            $ciudad = Ciudad::find($record->ciudad_id);
+                            if ($ciudad) {
+                                $set('departamento', $ciudad->departamento_id);
+                            }
+                        }
+                    })
+                    ->afterStateUpdated(fn (Set $set) => $set('ciudad_id', null))
+                    ->dehydrated(false)
+                    ->searchable(),
                 Forms\Components\Select::make('ciudad_id')
                     ->label('Ciudad')
                     ->options(fn (Get $get): Collection => Ciudad::query()
                         ->where('departamento_id', $get('departamento'))
-                        ->pluck('nombre', 'id')),
-                        // Forms\Components\Select::make('ciudad_id')
-                        //     ->relationship(name: 'ciudad', titleAttribute: 'nombre'),
+                        ->pluck('nombre', 'id'))
+                    ->searchable()
+                    ->required(),
              ])->columns(3),
                     Forms\Components\Toggle::make('estado')
                     ->required()
@@ -124,8 +141,6 @@ class ClienteResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('nombres')
                     ->searchable(),
-                Tables\Columns\TextColumn::make('apellidos')
-                    ->searchable(),
                 Tables\Columns\TextColumn::make('celular')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('email')
@@ -141,7 +156,7 @@ class ClienteResource extends Resource
                     ->label('Ciudad')
                     ->sortable()
                     ->searchable(),
-                // Tables\Columns\IconColumn::make('estado')
+                // Tables\Columns\IconColumn::make('estado') 
                 //     ->boolean(), // estado como ícono
                 Tables\Columns\ToggleColumn::make('estado'), // estado como interruptor
                 Tables\Columns\TextColumn::make('user.name')
