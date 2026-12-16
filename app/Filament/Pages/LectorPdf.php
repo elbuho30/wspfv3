@@ -1053,13 +1053,26 @@ Texto de la factura:
             $docAdq = $qrData['DocAdq'] ?? $facturaData['cliente']['documento'] ?? null;
 
             // Verificar si la factura ya existe
+            // por número o por CUFE: la misma factura puede llegar con el
+            // número escrito distinto (QR vs. texto), pero el CUFE es único.
             $numeroFactura = $qrData['NumFac'] ?? $facturaData['numero'] ?? null;
-            if ($numeroFactura) {
-                $facturaExistente = Factura::where('numero', $numeroFactura)->first();
+            $cufeFactura = $qrData['CUFE'] ?? null;
+            if ($numeroFactura || $cufeFactura) {
+                $facturaExistente = Factura::query()
+                    ->where(function ($q) use ($numeroFactura, $cufeFactura) {
+                        if ($numeroFactura) {
+                            $q->orWhere('numero', $numeroFactura);
+                        }
+                        if ($cufeFactura) {
+                            $q->orWhere('cufe', $cufeFactura);
+                        }
+                    })
+                    ->first();
                 if ($facturaExistente) {
+                    DB::rollBack();
                     Notification::make()
                         ->title('Factura Duplicada')
-                        ->body("La factura {$numeroFactura} ya está registrada en el sistema")
+                        ->body("Esta factura ya está registrada en el sistema como la número {$facturaExistente->numero} (ID {$facturaExistente->id})")
                         ->warning()
                         ->send();
                     $this->isSaving = false;
@@ -1199,8 +1212,30 @@ Texto de la factura:
             // 4. Guardar los DETALLES de la factura en la tabla detalle_factura
             $productos = $this->productosIA['productos'] ?? [];
             $productosConCuentaReutilizada = 0;
-            
-            foreach ($productos as $producto) {
+
+            // Las líneas deben quedar SIN impuesto (el cruce lo suma aparte).
+            $lineas = [];
+            foreach ($productos as $i => $producto) {
+                $impuestoLinea = null;
+                if (!empty($producto['impuestos']) && is_array($producto['impuestos'])) {
+                    $impuestoLinea = 0.0;
+                    foreach ($producto['impuestos'] as $imp) {
+                        $impuestoLinea += $this->parsearValor($imp['monto'] ?? 0);
+                    }
+                }
+                $lineas[$i] = [
+                    'subtotal' => $this->parsearValor($producto['subtotal'] ?? 0),
+                    'impuesto' => $impuestoLinea,
+                    'propina' => Factura::nombreProductoParecePropina($producto['producto'] ?? ''),
+                ];
+            }
+            $subtotalesAjustados = Factura::subtotalesSinImpuesto(
+                $lineas,
+                (float) $factura->valor_base,
+                (float) $factura->valor_iva + (float) $factura->otros_impuestos
+            );
+
+            foreach ($productos as $i => $producto) {
                 $nombreProducto = $producto['producto'] ?? '';
                 $cuentaContable = null;
                 $conceptoId = null;
@@ -1231,7 +1266,7 @@ Texto de la factura:
                     'cantidad' => (int) ($producto['cantidad'] ?? 1),
                     'precio_unitario' => $this->parsearValor($producto['precio_unitario'] ?? 0),
                     'descuento' => $this->parsearValor($producto['descuento'] ?? 0),
-                    'subtotal' => $this->parsearValor($producto['subtotal'] ?? 0),
+                    'subtotal' => $subtotalesAjustados[$i] ?? $lineas[$i]['subtotal'],
                     'iva' => $this->parsearValor($producto['iva'] ?? 0),
                     'cuenta_contable' => $cuentaContable,
                     'concepto_id' => $conceptoId,

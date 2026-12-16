@@ -105,6 +105,92 @@ class Factura extends Model
         return 0.0;
     }
 
+    /**
+     * Devuelve los subtotales de las líneas SIN impuesto, o null si no hay
+     * que cambiar nada.
+     *
+     * La IA a veces entrega el subtotal de cada producto con el impuesto
+     * incluido (p. ej. INC de restaurantes). El cruce contable suma el
+     * impuesto aparte, así que las líneas deben ir sin impuesto.
+     *
+     * Regla: se compara la suma de las líneas con el subtotal oficial de la
+     * factura ($valorBase, ValFac del QR):
+     *  - si ya coincide, no se cambia nada;
+     *  - si coincide al quitar el impuesto de cada línea, se quita;
+     *  - si coincide con base + impuestos de la factura y las líneas no traen
+     *    su impuesto, se reparte de forma proporcional;
+     *  - si no cuadra de ninguna forma, no se toca (null).
+     * Las líneas de propina no cuentan en la comparación ni se modifican.
+     *
+     * @param  array<int|string, array{subtotal: float, impuesto?: float|null, propina?: bool}>  $lineas
+     * @return array<int|string, float>|null
+     */
+    public static function subtotalesSinImpuesto(array $lineas, float $valorBase, float $impuestosFactura = 0): ?array
+    {
+        if ($valorBase <= 0 || empty($lineas)) {
+            return null;
+        }
+
+        $tolerancia = max(1.0, $valorBase * 0.0005);
+        $sumaSubtotales = 0.0;
+        $sumaImpuestos = 0.0;
+        $todasTraenImpuesto = true;
+
+        foreach ($lineas as $linea) {
+            if (!empty($linea['propina'])) {
+                continue;
+            }
+            $sumaSubtotales += (float) $linea['subtotal'];
+            if (isset($linea['impuesto']) && $linea['impuesto'] !== null) {
+                $sumaImpuestos += (float) $linea['impuesto'];
+            } else {
+                $todasTraenImpuesto = false;
+            }
+        }
+
+        if (abs($sumaSubtotales - $valorBase) <= $tolerancia) {
+            return null;
+        }
+
+        $resultado = [];
+
+        if ($todasTraenImpuesto && $sumaImpuestos > 0
+            && abs($sumaSubtotales - $sumaImpuestos - $valorBase) <= $tolerancia) {
+            foreach ($lineas as $clave => $linea) {
+                $resultado[$clave] = !empty($linea['propina'])
+                    ? (float) $linea['subtotal']
+                    : round((float) $linea['subtotal'] - (float) ($linea['impuesto'] ?? 0), 2);
+            }
+            return $resultado;
+        }
+
+        if ($impuestosFactura > 0 && $sumaSubtotales > 0
+            && abs($sumaSubtotales - ($valorBase + $impuestosFactura)) <= $tolerancia) {
+            $factor = $valorBase / $sumaSubtotales;
+            foreach ($lineas as $clave => $linea) {
+                $resultado[$clave] = !empty($linea['propina'])
+                    ? (float) $linea['subtotal']
+                    : round((float) $linea['subtotal'] * $factor, 2);
+            }
+            return $resultado;
+        }
+
+        return null;
+    }
+
+    /**
+     * Enlace de validación en la DIAN. Con CUFE se arma la consulta oficial,
+     * porque url_validacion suele traer la página del proveedor tecnológico.
+     */
+    public function urlValidacionDian(): ?string
+    {
+        if (!empty($this->cufe)) {
+            return 'https://catalogo-vpfe.dian.gov.co/document/searchqr?documentkey=' . urlencode(trim($this->cufe));
+        }
+
+        return $this->url_validacion ?: null;
+    }
+
     public static function nombreProductoParecePropina(string $nombre): bool
     {
         $n = mb_strtolower(trim($nombre));

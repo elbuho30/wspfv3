@@ -468,6 +468,30 @@ class CruceContable extends Page implements HasForms
         $this->calcularResumenCruce();
     }
 
+    /**
+     * Líneas del débito con valor pero sin cuenta contable.
+     */
+    protected function lineasSinCuenta(): array
+    {
+        $faltantes = [];
+
+        foreach ($this->resumenCruce['conceptos'] ?? [] as $concepto) {
+            $cuenta = $concepto['cuenta_contable'] ?? null;
+            if ((empty($cuenta) || $cuenta === 'Sin configurar') && (float) ($concepto['subtotal'] ?? 0) > 0) {
+                $faltantes[] = 'Producto: ' . $concepto['producto'];
+            }
+        }
+
+        foreach (['iva' => 'IVA', 'inc' => 'INC', 'propina' => 'Propina / servicio voluntario'] as $clave => $nombre) {
+            $impuesto = $this->resumenCruce['impuestos'][$clave] ?? [];
+            if (empty($impuesto['cuenta']) && (float) ($impuesto['valor'] ?? 0) > 0) {
+                $faltantes[] = $nombre;
+            }
+        }
+
+        return $faltantes;
+    }
+
     public function exportarExcel()
     {
         if (empty($this->resumenCruce) || empty($this->facturasSeleccionadas)) {
@@ -475,6 +499,19 @@ class CruceContable extends Page implements HasForms
                 ->title('Error')
                 ->body('No hay datos para exportar. Selecciona facturas primero.')
                 ->danger()
+                ->send();
+            return;
+        }
+
+        // El Excel omite las líneas sin cuenta contable, así que saldría
+        // descuadrado aunque la pantalla diga "cuadrado": se avisa antes.
+        $faltantes = $this->lineasSinCuenta();
+        if (!empty($faltantes)) {
+            Notification::make()
+                ->title('Faltan cuentas contables')
+                ->body("Configura la cuenta de estas líneas antes de exportar, o el Excel quedará descuadrado:\n• " . implode("\n• ", $faltantes))
+                ->warning()
+                ->persistent()
                 ->send();
             return;
         }

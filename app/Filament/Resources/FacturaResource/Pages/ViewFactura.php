@@ -17,7 +17,7 @@ class ViewFactura extends ViewRecord
                 ->label('Validar en DIAN')
                 ->icon('heroicon-o-arrow-top-right-on-square')
                 ->color('success')
-                ->url(fn () => $this->record->url_validacion ?? ($this->record->cufe ? 'https://catalogo-vpfe.dian.gov.co/document/searchqr?documentkey=' . $this->record->cufe : null))
+                ->url(fn () => $this->record->urlValidacionDian())
                 ->openUrlInNewTab()
                 ->visible(fn () => $this->record->cufe || $this->record->url_validacion),
             Actions\EditAction::make(),
