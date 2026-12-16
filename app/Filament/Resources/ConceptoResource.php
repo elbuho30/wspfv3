@@ -130,8 +130,12 @@ class ConceptoResource extends Resource
                     ->falseLabel('Inactivos'),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\EditAction::make(),
+                    Tables\Actions\DeleteAction::make(),
+                ])->color('info')
+                    ->icon('heroicon-m-ellipsis-vertical')
+                    ->tooltip('Acciones'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

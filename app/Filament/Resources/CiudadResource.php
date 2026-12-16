@@ -97,7 +97,7 @@ class CiudadResource extends Resource
                 Tables\Actions\ForceDeleteAction::make(),
                 Tables\Actions\RestoreAction::make(),
                 ])->color('info')
-                  ->icon('heroicon-s-cog-6-tooth')
+                  ->icon('heroicon-m-ellipsis-vertical')
                   ->tooltip('Acciones')
             ])
             ->bulkActions([

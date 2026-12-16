@@ -309,15 +309,19 @@ class FacturaResource extends Resource
                     ->label('DIAN')
                     ->icon('heroicon-o-arrow-top-right-on-square')
                     ->color('success')
-                    ->url(fn ($record) => $record->url_validacion ?? ($record->cufe ? 'https://catalogo-vpfe.dian.gov.co/document/searchqr?documentkey=' . $record->cufe : null))
+                    ->url(fn ($record) => $record->urlValidacionDian())
                     ->openUrlInNewTab()
                     ->visible(fn ($record) => $record->cufe || $record->url_validacion),
-                Tables\Actions\ViewAction::make()
-                    ->label('Ver'),
-                Tables\Actions\EditAction::make()
-                    ->label('Editar'),
-                Tables\Actions\DeleteAction::make()
-                    ->label('Eliminar'),
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\ViewAction::make()
+                        ->label('Ver'),
+                    Tables\Actions\EditAction::make()
+                        ->label('Editar'),
+                    Tables\Actions\DeleteAction::make()
+                        ->label('Eliminar'),
+                ])->color('info')
+                    ->icon('heroicon-m-ellipsis-vertical')
+                    ->tooltip('Acciones'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
