@@ -261,10 +261,19 @@ class Factura extends Model
         }
         $dc = $this->datos_completos;
         if (is_array($dc)) {
-            $blob = mb_strtolower(json_encode($dc, JSON_UNESCAPED_UNICODE));
-            if (str_contains($blob, 'propina')
-                || str_contains($blob, 'servicio voluntario')
-                || str_contains($blob, 'serv.voluntario')) {
+            // Solo los valores de texto: el JSON de la IA siempre trae la clave
+            // "propina" (aunque valga 0), y buscarla en las claves daba el aviso
+            // en todas las facturas.
+            $mencionaPropina = false;
+            array_walk_recursive($dc, function ($valor) use (&$mencionaPropina) {
+                if (! $mencionaPropina && is_string($valor)) {
+                    $texto = mb_strtolower($valor);
+                    $mencionaPropina = str_contains($texto, 'propina')
+                        || str_contains($texto, 'servicio voluntario')
+                        || str_contains($texto, 'serv.voluntario');
+                }
+            });
+            if ($mencionaPropina) {
                 return true;
             }
         }
