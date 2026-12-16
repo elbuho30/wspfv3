@@ -16,6 +16,12 @@ return [
     'organization' => env('OPENAI_ORGANIZATION'),
 
     /*
+    | Modelo usado por el Escáner de Facturas. Cambiarlo en el .env
+    | (OPENAI_MODEL) cuando OpenAI retire el modelo actual.
+    */
+    'model' => env('OPENAI_MODEL', 'gpt-5.5'),
+
+    /*
     |--------------------------------------------------------------------------
     | Request Timeout
     |--------------------------------------------------------------------------

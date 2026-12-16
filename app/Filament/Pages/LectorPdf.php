@@ -855,8 +855,16 @@ class LectorPdf extends Page implements HasForms
         $this->productosIA = null;
 
         try {
+            $modelo = config('openai.model', 'gpt-5.5');
+            // Los modelos de razonamiento (gpt-5 en adelante, o1, o3, o4...)
+            // no aceptan max_tokens ni temperature distinta de 1.
+            $esRazonamiento = (bool) preg_match('/^(gpt-([5-9]|\d{2,})|o\d)/i', $modelo);
+            $parametrosModelo = $esRazonamiento
+                ? ['max_completion_tokens' => 16000, 'reasoning_effort' => 'low']
+                : ['max_tokens' => 4000, 'temperature' => 0.1];
+
             $result = OpenAI::chat()->create([
-                'model' => 'gpt-4-turbo',
+                'model' => $modelo,
                 'response_format' => ['type' => 'json_object'],
                 'messages' => [
                     [
@@ -963,8 +971,7 @@ Texto de la factura:
 <<<" . $this->pdfContent . ">>>"
                     ]
                 ],
-                'max_tokens' => 4000,
-                'temperature' => 0.1,
+                ...$parametrosModelo,
             ]);
 
             $jsonResponse = $result->choices[0]->message->content;
