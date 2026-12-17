@@ -34,7 +34,7 @@ class AdminPanelProvider extends PanelProvider
             ->colors([
                 'primary' => Color::Teal,
             ])
-            ->plugin(FilamentSpatieLaravelHealthPlugin::make())
+            ->plugin(FilamentSpatieLaravelHealthPlugin::make()->usingPage(HealthCheckResults::class))
             ->font('Play')
             ->sidebarCollapsibleOnDesktop()
             //sidebarFullyCollapsibleOnDesktop // para esconder todo, hasta los iconos
