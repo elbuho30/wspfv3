@@ -20,10 +20,12 @@ use App\Models\Cliente;
 use App\Models\Concepto;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 
 class LectorPdf extends Page implements HasForms
 {
     use InteractsWithForms;
+    use HasPageShield;
 
     protected static ?string $navigationIcon = 'heroicon-o-document-text';
 

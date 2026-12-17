@@ -18,10 +18,12 @@ use App\Models\Contrapartida;
 use App\Exports\CruceContableExport;
 use Maatwebsite\Excel\Facades\Excel;
 use Livewire\Attributes\Computed;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 
 class CruceContable extends Page implements HasForms
 {
     use InteractsWithForms;
+    use HasPageShield;
 
     protected static ?string $navigationIcon = 'heroicon-o-calculator';
 
