@@ -175,19 +175,20 @@ class ProvedoresResource extends Resource
                     ->preload(),
                 SelectFilter::make('ciudad_id')
                     ->relationship('ciudad', 'nombre')
-                    ->label('Ciudad'),
-                SelectFilter::make('estado')
-                    ->options([
-                        '1' => 'Activo',
-                        '0' => 'Inactivo',
-                    ])
-                    ->label('Estado'),
+                    ->label('Ciudad')
+                    ->searchable()
+                    ->preload(),
+                Tables\Filters\TernaryFilter::make('estado')
+                    ->label('Estado')
+                    ->placeholder('Todos')
+                    ->trueLabel('Activos')
+                    ->falseLabel('Inactivos'),
                 SelectFilter::make('user_id')
                     ->relationship('user', 'name')
-                    ->label('Usuario'),
-            ], layout: FiltersLayout::BelowContent)
-            ->filtersFormColumns(3)
-            ->filtersFormMaxHeight('400px')
+                    ->label('Usuario')
+                    ->searchable()
+                    ->preload(),
+            ])
             ->persistFiltersInSession()
             ->actions([
                 Tables\Actions\ActionGroup::make([

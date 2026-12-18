@@ -169,28 +169,20 @@ class ClienteResource extends Resource
             ->filters([
                 SelectFilter::make('ciudad_id')
                     ->relationship('ciudad', 'nombre')
-                    ->label('Ciudad'),
-            
-                // SelectFilter::make('departamento')
-                //         ->relationship('ciudad.departamento', 'nombre')
-                //         ->label('Departamento'),
-
-                SelectFilter::make('estado')
-                    ->options([
-                        '1' => 'Activo',
-                        '0' => 'Inactivo',
-                    ])
-                    ->label('Estado'),
-                    
+                    ->label('Ciudad')
+                    ->searchable()
+                    ->preload(),
+                Tables\Filters\TernaryFilter::make('estado')
+                    ->label('Estado')
+                    ->placeholder('Todos')
+                    ->trueLabel('Activos')
+                    ->falseLabel('Inactivos'),
                 SelectFilter::make('user_id')
                     ->relationship('user', 'name')
-                    ->label('Usuario'),
-            ] //, layout: FiltersLayout::AboveContent // filtro arriba del listado
-             //, layout: FiltersLayout::AboveContentCollapsible // filtro arriba del listado pero contraido
-             , layout: FiltersLayout::BelowContent // filtro debajo del listado
-             )
-            ->filtersFormColumns(3) // cantidad de filtros por linea
-            ->filtersFormMaxHeight('400px') //alto maximo del filtro cuando es selector
+                    ->label('Usuario')
+                    ->searchable()
+                    ->preload(),
+            ])
             ->persistFiltersInSession() // mantener filtros en la sesión del usuario
             ->actions([
                 Tables\Actions\ActionGroup::make([
